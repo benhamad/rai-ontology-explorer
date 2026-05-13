@@ -1,0 +1,18 @@
+# Path to the repository that contains your RAI model.
+# The explorer will add this to sys.path before importing anything.
+repo_path: /path/to/your/repo
+
+# Python modules to import, in order.
+# These register your concepts, relationships, and data with RAI.
+# Typically: model core first, then derived rules, then loaders.
+imports:
+  - your.model.core
+  - your.model.derived
+  - your.loaders.data_source_1
+  - your.loaders.data_source_2
+
+# The RAI Model object — used by extract_metamodel.py to introspect the schema.
+# Equivalent to: from <module> import <attr>
+model:
+  module: your.model
+  attr: m

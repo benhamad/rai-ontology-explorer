@@ -1,0 +1,1379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Arborphy Ontology</title>
+<script src="https://unpkg.com/cytoscape@3.29.2/dist/cytoscape.min.js"></script>
+<script src="https://unpkg.com/dagre@0.8.5/dist/dagre.min.js"></script>
+<script src="https://unpkg.com/cytoscape-dagre@2.5.0/cytoscape-dagre.js"></script>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  display: flex;
+  height: 100vh;
+  overflow: hidden;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  background: #ffffff;
+  color: #24292f;
+}
+
+/* ── Sidebar ── */
+#sidebar {
+  width: 280px;
+  flex-shrink: 0;
+  background: #f6f8fa;
+  border-right: 1px solid #d0d7de;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+#sidebar-header {
+  padding: 16px;
+  border-bottom: 1px solid #d0d7de;
+}
+#sidebar-header h1 {
+  font-size: 15px;
+  font-weight: 600;
+  color: #1f2328;
+  letter-spacing: -0.01em;
+}
+#sidebar-header p {
+  font-size: 11px;
+  color: #57606a;
+  margin-top: 3px;
+}
+#new-badge {
+  background: #2da44e;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 10px;
+  margin-left: 4px;
+}
+
+/* ── Controls ── */
+#controls {
+  padding: 12px 16px;
+  border-bottom: 1px solid #d0d7de;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.section-title {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #57606a;
+  margin-bottom: 2px;
+}
+
+.toggle-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: #57606a;
+  cursor: pointer;
+  user-select: none;
+}
+.toggle-row:hover { color: #24292f; }
+.toggle-row input[type=checkbox] {
+  width: 14px;
+  height: 14px;
+  cursor: pointer;
+  accent-color: #0969da;
+}
+
+#controls select, #controls > button {
+  width: 100%;
+  background: #ffffff;
+  color: #24292f;
+  border: 1px solid #d0d7de;
+  border-radius: 6px;
+  padding: 6px 8px;
+  font-size: 12px;
+  font-family: inherit;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+#controls select:hover { background: #f3f4f6; border-color: #8c959f; }
+#controls select:focus { outline: none; border-color: #0969da; }
+#controls > button {
+  background: #0969da;
+  border-color: #0969da;
+  color: #fff;
+  font-weight: 500;
+}
+#controls > button:hover { background: #0860ca; border-color: #0860ca; }
+#reset-layout-btn {
+  background: #f6f8fa !important;
+  border-color: #d0d7de !important;
+  color: #57606a !important;
+}
+#reset-layout-btn:hover { background: #e8ebef !important; }
+
+/* ── Filters ── */
+#filters {
+  border-bottom: 1px solid #d0d7de;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.filter-group {
+  padding: 8px 14px;
+  border-bottom: 1px solid #f3f4f6;
+}
+.filter-group:last-child { border-bottom: none; }
+.filter-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 5px;
+}
+.mini-btns { display: flex; gap: 3px; }
+.mini-btn {
+  padding: 1px 6px;
+  font-size: 10px;
+  font-family: inherit;
+  background: #fff;
+  border: 1px solid #d0d7de;
+  border-radius: 4px;
+  color: #57606a;
+  cursor: pointer;
+  transition: background 0.1s;
+}
+.mini-btn:hover { background: #e8ebef; }
+.chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  max-height: 88px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #d0d7de transparent;
+}
+.filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px 2px 5px;
+  border-radius: 10px;
+  font-size: 10px;
+  font-family: inherit;
+  cursor: pointer;
+  border: 1px solid #d0d7de;
+  background: #fff;
+  color: #24292f;
+  user-select: none;
+  transition: opacity 0.15s, background 0.15s;
+  white-space: nowrap;
+}
+.filter-chip:hover { background: #f3f4f6; }
+.filter-chip.off {
+  opacity: 0.35;
+  text-decoration: line-through;
+  background: #f6f8fa;
+}
+.chip-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+/* ── Info panel ── */
+#info-panel {
+  flex: 1;
+  overflow-y: auto;
+  padding: 14px 16px;
+  scrollbar-width: thin;
+  scrollbar-color: #d0d7de transparent;
+}
+
+#info-empty {
+  font-size: 12px;
+  color: #8c959f;
+  padding: 8px 0;
+}
+
+#info-content { display: none; }
+
+#info-name {
+  font-size: 18px;
+  font-weight: 600;
+  color: #1f2328;
+  word-break: break-word;
+}
+
+#info-badge {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 2px 8px;
+  border-radius: 12px;
+  font-size: 10px;
+  font-weight: 500;
+}
+
+.info-section-label {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #57606a;
+  margin: 14px 0 6px;
+}
+
+.supertype-chip {
+  display: inline-block;
+  background: #ffffff;
+  border: 1px solid #d0d7de;
+  border-radius: 4px;
+  padding: 2px 8px;
+  font-size: 11px;
+  color: #0969da;
+  margin: 2px;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.supertype-chip:hover { background: #f3f4f6; }
+
+.prop-list { list-style: none; }
+.prop-list li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: #57606a;
+  padding: 3px 0;
+  border-bottom: 1px solid #f3f4f6;
+}
+.prop-list li:last-child { border-bottom: none; }
+.prop-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #d0d7de;
+  flex-shrink: 0;
+}
+
+.rel-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  padding: 5px 8px;
+  background: #f6f8fa;
+  border-radius: 6px;
+  margin-bottom: 4px;
+}
+.rel-name { font-weight: 600; color: #bc4c00; font-size: 11px; }
+.rel-arrow { color: #8c959f; }
+.rel-target { color: #0969da; cursor: pointer; }
+.rel-target:hover { text-decoration: underline; }
+
+/* ── Graph ── */
+#cy-wrap {
+  flex: 1;
+  position: relative;
+}
+#cy { width: 100%; height: 100%; }
+#cy-data {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: none;
+}
+
+#hint {
+  position: absolute;
+  bottom: 12px;
+  right: 16px;
+  font-size: 10px;
+  color: #d0d7de;
+  pointer-events: none;
+}
+
+/* ── Tab bar ── */
+#tab-bar {
+  display: flex;
+  gap: 3px;
+  margin-top: 8px;
+}
+.tab-btn {
+  flex: 1;
+  padding: 4px 0;
+  font-size: 11px;
+  font-family: inherit;
+  font-weight: 500;
+  background: #ffffff;
+  border: 1px solid #d0d7de;
+  border-radius: 5px;
+  color: #57606a;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+.tab-btn:hover { background: #f3f4f6; color: #24292f; }
+.tab-btn.active { background: #0969da; border-color: #0969da; color: #fff; }
+
+/* ── Data controls ── */
+#data-controls {
+  padding: 12px 16px;
+  border-bottom: 1px solid #d0d7de;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.data-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: #57606a;
+}
+#data-limit {
+  width: 52px;
+  background: #fff;
+  border: 1px solid #d0d7de;
+  border-radius: 5px;
+  padding: 3px 6px;
+  font-size: 12px;
+  font-family: inherit;
+  color: #24292f;
+}
+#data-status {
+  font-size: 11px;
+  color: #57606a;
+  min-height: 14px;
+}
+#load-data-btn {
+  width: 100%;
+  background: #0969da;
+  border: 1px solid #0969da;
+  border-radius: 6px;
+  padding: 6px 8px;
+  font-size: 12px;
+  font-family: inherit;
+  color: #fff;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+#load-data-btn:hover { background: #0860ca; }
+#load-data-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+#data-fit-btn {
+  width: 100%;
+  background: #f6f8fa;
+  border: 1px solid #d0d7de;
+  border-radius: 6px;
+  padding: 5px 8px;
+  font-size: 12px;
+  font-family: inherit;
+  color: #57606a;
+  cursor: pointer;
+  transition: background 0.15s;
+  display: none;
+}
+#data-fit-btn:hover { background: #e8ebef; }
+
+/* ── Spinner chip (loading state) ── */
+@keyframes chip-spin { to { transform: rotate(360deg); } }
+.chip-dot.spin {
+  animation: chip-spin 0.8s linear infinite;
+  background: transparent !important;
+  border: 1.5px solid #8c959f;
+  border-top-color: transparent;
+  border-radius: 50%;
+}
+.filter-chip.loading {
+  opacity: 0.5;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+</style>
+</head>
+<body>
+
+<div id="sidebar">
+  <div id="sidebar-header">
+    <h1>Arborphy Ontology</h1>
+    <div id="tab-bar">
+      <button class="tab-btn active" data-tab="schema">Schema</button>
+      <button class="tab-btn" data-tab="data">Data</button>
+    </div>
+    <p id="stats"><span id="stats-text">Loading…</span> <span id="new-badge" style="display:none"></span></p>
+  </div>
+
+  <div id="schema-panel" style="display:flex;flex-direction:column;flex:1;overflow:hidden;">
+
+  <div id="controls">
+    <div class="section-title">Display</div>
+    <label class="toggle-row">
+      <input type="checkbox" id="show-isa" checked>
+      IS-A inheritance edges
+    </label>
+    <label class="toggle-row">
+      <input type="checkbox" id="show-rel" checked>
+      Relationship edges
+    </label>
+    <div style="margin-top:2px">
+      <div class="section-title" style="margin-bottom:4px">Layout</div>
+      <select id="layout-select">
+        <option value="dagre">Dagre (hierarchical)</option>
+        <option value="cose">COSE (force-directed)</option>
+        <option value="breadthfirst">Breadth-first</option>
+      </select>
+    </div>
+    <button id="fit-btn">Fit to screen</button>
+    <button id="reset-layout-btn" style="background:#21262d;border-color:#d0d7de;color:#57606a;">Reset layout</button>
+  </div>
+
+  <div id="filters">
+    <div class="filter-group">
+      <div class="filter-header">
+        <span class="section-title">Concepts</span>
+        <div class="mini-btns">
+          <button class="mini-btn" id="show-all-types">all</button>
+          <button class="mini-btn" id="hide-all-types">none</button>
+        </div>
+      </div>
+      <div id="type-chips" class="chip-list"></div>
+    </div>
+    <div class="filter-group">
+      <div class="filter-header">
+        <span class="section-title">Relationships</span>
+        <div class="mini-btns">
+          <button class="mini-btn" id="show-all-rels">all</button>
+          <button class="mini-btn" id="hide-all-rels">none</button>
+        </div>
+      </div>
+      <div id="rel-chips" class="chip-list"></div>
+    </div>
+  </div>
+
+  <div id="info-panel">
+    <div id="info-empty">Click a node to inspect it</div>
+    <div id="info-content">
+      <div id="info-name"></div>
+      <span id="info-badge"></span>
+
+      <div class="info-section-label" id="lbl-supers" style="display:none">Supertypes</div>
+      <div id="info-supers"></div>
+
+      <div class="info-section-label" id="lbl-props" style="display:none">Properties</div>
+      <ul class="prop-list" id="info-props"></ul>
+
+      <div class="info-section-label" id="lbl-rels" style="display:none">Relationships</div>
+      <div id="info-rels"></div>
+    </div>
+  </div>
+
+  </div><!-- /#schema-panel -->
+
+  <div id="data-panel" style="display:none;flex-direction:column;flex:1;overflow:hidden;">
+
+    <div id="data-controls">
+      <div class="section-title">Fetch</div>
+      <div class="data-row">
+        <span>Limit</span>
+        <input type="number" id="data-limit" value="20" min="1" max="200">
+        <span>per type / relationship</span>
+      </div>
+      <button id="load-data-btn">Load data</button>
+      <button id="data-fit-btn">Fit to screen</button>
+      <div id="data-status"></div>
+    </div>
+
+    <div id="data-filters" style="display:none;border-bottom:1px solid #d0d7de;overflow:hidden;flex-direction:column;">
+      <div class="filter-group">
+        <div class="filter-header">
+          <span class="section-title">Types</span>
+          <div class="mini-btns">
+            <button class="mini-btn" id="show-all-data-types">all</button>
+            <button class="mini-btn" id="hide-all-data-types">none</button>
+          </div>
+        </div>
+        <div id="data-type-chips" class="chip-list"></div>
+      </div>
+      <div class="filter-group">
+        <div class="filter-header">
+          <span class="section-title">Relationships</span>
+          <div class="mini-btns">
+            <button class="mini-btn" id="show-all-data-rels">all</button>
+            <button class="mini-btn" id="hide-all-data-rels">none</button>
+          </div>
+        </div>
+        <div id="data-rel-chips" class="chip-list"></div>
+      </div>
+    </div>
+
+    <div id="data-info-panel" style="flex:1;overflow-y:auto;padding:14px 16px;scrollbar-width:thin;scrollbar-color:#d0d7de transparent;">
+      <div id="data-info-empty" style="font-size:12px;color:#8c959f;padding:8px 0;">Click a node to inspect it</div>
+      <div id="data-info-content" style="display:none;">
+        <div id="data-info-label" style="font-size:17px;font-weight:600;color:#1f2328;word-break:break-all;"></div>
+        <span id="data-info-type-badge" style="display:inline-block;margin-top:4px;"></span>
+      </div>
+    </div>
+
+  </div><!-- /#data-panel -->
+
+</div><!-- /#sidebar -->
+
+<div id="cy-wrap">
+  <div id="cy"></div>
+  <div id="cy-data"></div>
+  <div id="hint">scroll to zoom · drag to pan · click node to inspect</div>
+</div>
+
+<script>
+cytoscape.use(cytoscapeDagre);
+
+// ── Color assignment ──────────────────────────────────────────────────────────
+// Colors are assigned automatically from the type hierarchy — no hardcoding.
+// Group = "direct child of an ultimate root" (or the root itself if standalone).
+// Groups are sorted alphabetically so colors are stable across runs.
+
+const PALETTE = [
+  '#1565c0', '#2e7d32', '#b71c1c', '#6a1b9a', '#c84b00',
+  '#00695c', '#4527a0', '#4e342e', '#00838f', '#558b2f',
+  '#ad1457', '#546e7a', '#0277bd', '#f57f17',
+];
+
+function buildColorMap(data) {
+  const typeMap = {};
+  for (const t of data.types) typeMap[t.id] = t;
+
+  const ultimateRoots = new Set(
+    data.types.filter(t => t.supertypes.length === 0).map(t => t.id)
+  );
+
+  // Walk up until we find a type whose parent is an ultimate root (or is itself a root).
+  // That type is the "group representative" for color assignment.
+  function getGroup(id) {
+    const t = typeMap[id];
+    if (!t || t.supertypes.length === 0) return id;
+    if (ultimateRoots.has(t.supertypes[0])) return id;
+    return getGroup(t.supertypes[0]);
+  }
+
+  const groups = [...new Set(data.types.map(t => getGroup(t.id)))].sort();
+  const groupColor = Object.fromEntries(
+    groups.map((g, i) => [g, PALETTE[i % PALETTE.length]])
+  );
+
+  const colorMap = {};
+  for (const t of data.types) colorMap[t.id] = groupColor[getGroup(t.id)];
+
+  return { colorMap };
+}
+
+// ── Visibility ────────────────────────────────────────────────────────────────
+
+const visibility = {
+  showIsa: true,
+  showRel: true,
+  hiddenTypes: new Set(),
+  hiddenRels: new Set(),
+};
+
+function applyVisibility(cy) {
+  cy.nodes().forEach(n => {
+    n.style('display', visibility.hiddenTypes.has(n.id()) ? 'none' : 'element');
+  });
+  cy.edges().forEach(e => {
+    const hidden =
+      visibility.hiddenTypes.has(e.data('source')) ||
+      visibility.hiddenTypes.has(e.data('target')) ||
+      (e.data('edgeType') === 'isa' && !visibility.showIsa) ||
+      (e.data('edgeType') === 'rel' && (!visibility.showRel || visibility.hiddenRels.has(e.data('label'))));
+    e.style('display', hidden ? 'none' : 'element');
+  });
+}
+
+// ── Stable layout ─────────────────────────────────────────────────────────────
+// Node positions and edge IDs are persisted to localStorage so the graph looks
+// the same across reloads. New nodes (not in storage) are placed near their
+// supertype and highlighted green so additions are immediately obvious.
+
+const STORAGE_KEY = 'ontology_layout_state';
+
+function saveState(cy) {
+  const positions = {};
+  cy.nodes().forEach(n => { positions[n.id()] = { ...n.position() }; });
+  const edgeIds = cy.edges().map(e => e.id());
+  localStorage.setItem(STORAGE_KEY, JSON.stringify({ positions, edgeIds }));
+}
+
+function loadState() {
+  try { return JSON.parse(localStorage.getItem(STORAGE_KEY)); }
+  catch { return null; }
+}
+
+function clearSavedState() {
+  localStorage.removeItem(STORAGE_KEY);
+}
+
+function updateNewBadge(cy) {
+  const count = cy.nodes('.is-new').length + cy.edges('.is-new').length;
+  const el = document.getElementById('new-badge');
+  el.textContent = count ? `${count} new` : '';
+  el.style.display = count ? 'inline' : 'none';
+}
+
+function applyStableLayout(cy) {
+  const state = loadState();
+
+  if (!state) {
+    // First load: run dagre, then save
+    const layout = cy.layout({ ...dagreLayout(), animate: false });
+    layout.one('layoutstop', () => { saveState(cy); cy.fit(40); });
+    layout.run();
+    return;
+  }
+
+  const { positions, edgeIds } = state;
+  const knownEdgeIds = new Set(edgeIds);
+
+  cy.startBatch();
+
+  // Restore positions for known nodes
+  cy.nodes().forEach(n => {
+    if (positions[n.id()]) {
+      n.position(positions[n.id()]);
+    }
+  });
+
+  // Place new nodes near their supertype
+  const newNodes = cy.nodes().filter(n => !positions[n.id()]);
+  newNodes.forEach(n => {
+    const supId = n.data('typeData').supertypes[0];
+    const anchor = supId && positions[supId] ? positions[supId] : { x: 0, y: 0 };
+    n.position({ x: anchor.x + 160 + (Math.random() - 0.5) * 60, y: anchor.y });
+  });
+
+  // Mark new elements
+  newNodes.addClass('is-new');
+  cy.edges().filter(e => !knownEdgeIds.has(e.id())).addClass('is-new');
+
+  cy.endBatch();
+
+  // Save the updated state (new nodes now have positions)
+  saveState(cy);
+
+  // Pan to show new elements if any, otherwise fit all
+  const newEles = cy.elements('.is-new');
+  if (newEles.length) {
+    cy.animate({ fit: { eles: newEles.union(newEles.neighborhood()), padding: 80 } }, { duration: 400 });
+  } else {
+    cy.fit(40);
+  }
+
+  updateNewBadge(cy);
+}
+
+// ── Boot ─────────────────────────────────────────────────────────────────────
+
+fetch('metamodel.json')
+  .then(r => r.json())
+  .then(init);
+
+function init(data) {
+  document.getElementById('stats-text').textContent =
+    `${data.types.length} types · ${data.relationships.length} relationships`;
+
+  const { colorMap } = buildColorMap(data);
+
+  // Predicate index keyed by source type
+  const relsByType = {};
+  for (const p of data.relationships) {
+    (relsByType[p.from] ??= []).push(p);
+  }
+
+  // ── Build Cytoscape elements ────────────────────────────────────────────────
+
+  const elements = [];
+
+  for (const t of data.types) {
+    elements.push({
+      data: {
+        id: t.id,
+        label: t.id,
+        color: colorMap[t.id],
+        typeData: t,
+      }
+    });
+  }
+
+  for (const t of data.types) {
+    for (const sup of t.supertypes) {
+      elements.push({
+        data: {
+          id: `isa__${t.id}__${sup}`,
+          source: t.id,
+          target: sup,
+          edgeType: 'isa',
+        }
+      });
+    }
+  }
+
+  for (const p of data.relationships) {
+    elements.push({
+      data: {
+        id: `rel__${p.name}__${p.from}__${p.to}`,
+        source: p.from,
+        target: p.to,
+        label: p.name,
+        edgeType: 'rel',
+      }
+    });
+  }
+
+  // ── Cytoscape instance ──────────────────────────────────────────────────────
+
+  const cy = cytoscape({
+    container: document.getElementById('cy'),
+    elements,
+    style: nodeAndEdgeStyles(),
+    layout: { name: 'preset' },   // positions applied below
+  });
+
+  // Self-loops need explicit loop curve style
+  cy.edges('[edgeType="rel"]').filter(e => e.data('source') === e.data('target'))
+    .style({ 'curve-style': 'loop', 'loop-direction': '0deg', 'loop-sweep': '50deg' });
+
+  applyStableLayout(cy);
+
+  // ── Filter chips ─────────────────────────────────────────────────────────────
+
+  const typeChipsEl = document.getElementById('type-chips');
+  for (const t of data.types) {
+    const chip = document.createElement('button');
+    chip.className = 'filter-chip';
+    chip.dataset.id = t.id;
+    chip.innerHTML = `<span class="chip-dot" style="background:${colorMap[t.id]}"></span>${t.id}`;
+    chip.onclick = () => {
+      const on = visibility.hiddenTypes.has(t.id);
+      on ? visibility.hiddenTypes.delete(t.id) : visibility.hiddenTypes.add(t.id);
+      chip.classList.toggle('off', !on);
+      applyVisibility(cy);
+    };
+    typeChipsEl.appendChild(chip);
+  }
+
+  const relNames = [...new Set(data.relationships.map(r => r.name))].sort();
+  const relChipsEl = document.getElementById('rel-chips');
+  for (const name of relNames) {
+    const chip = document.createElement('button');
+    chip.className = 'filter-chip';
+    chip.dataset.name = name;
+    chip.textContent = name;
+    chip.onclick = () => {
+      const on = visibility.hiddenRels.has(name);
+      on ? visibility.hiddenRels.delete(name) : visibility.hiddenRels.add(name);
+      chip.classList.toggle('off', !on);
+      applyVisibility(cy);
+    };
+    relChipsEl.appendChild(chip);
+  }
+
+  document.getElementById('show-all-types').onclick = () => {
+    visibility.hiddenTypes.clear();
+    typeChipsEl.querySelectorAll('.filter-chip').forEach(c => c.classList.remove('off'));
+    applyVisibility(cy);
+  };
+  document.getElementById('hide-all-types').onclick = () => {
+    data.types.forEach(t => visibility.hiddenTypes.add(t.id));
+    typeChipsEl.querySelectorAll('.filter-chip').forEach(c => c.classList.add('off'));
+    applyVisibility(cy);
+  };
+  document.getElementById('show-all-rels').onclick = () => {
+    visibility.hiddenRels.clear();
+    relChipsEl.querySelectorAll('.filter-chip').forEach(c => c.classList.remove('off'));
+    applyVisibility(cy);
+  };
+  document.getElementById('hide-all-rels').onclick = () => {
+    relNames.forEach(n => visibility.hiddenRels.add(n));
+    relChipsEl.querySelectorAll('.filter-chip').forEach(c => c.classList.add('off'));
+    applyVisibility(cy);
+  };
+
+  // ── Controls ────────────────────────────────────────────────────────────────
+
+  document.getElementById('fit-btn').onclick = () => cy.fit(40);
+
+  document.getElementById('reset-layout-btn').onclick = () => {
+    clearSavedState();
+    cy.nodes().removeClass('is-new');
+    cy.edges().removeClass('is-new');
+    const layout = cy.layout({ ...dagreLayout(), animate: true, animationDuration: 400 });
+    layout.one('layoutstop', () => saveState(cy));
+    layout.run();
+    updateNewBadge(cy);
+  };
+
+  document.getElementById('layout-select').onchange = function () {
+    const layouts = {
+      dagre:       { ...dagreLayout(), animate: true, animationDuration: 400 },
+      cose:        { name: 'cose', nodeRepulsion: 9000, idealEdgeLength: 120, padding: 40, animate: true, animationDuration: 500 },
+      breadthfirst:{ name: 'breadthfirst', directed: true, padding: 40, animate: true, animationDuration: 500 },
+    };
+    const layout = cy.layout(layouts[this.value]);
+    layout.one('layoutstop', () => saveState(cy));
+    layout.run();
+  };
+
+  document.getElementById('show-isa').onchange = function () {
+    visibility.showIsa = this.checked;
+    applyVisibility(cy);
+  };
+
+  document.getElementById('show-rel').onchange = function () {
+    visibility.showRel = this.checked;
+    applyVisibility(cy);
+  };
+
+  // ── Node selection ──────────────────────────────────────────────────────────
+
+  cy.on('tap', 'node', evt => {
+    showInfo(evt.target.data('typeData'), relsByType, cy);
+  });
+
+  cy.on('tap', evt => {
+    if (evt.target === cy) clearInfo();
+  });
+
+  // Persist positions after manual drags
+  cy.on('dragfree', 'node', () => saveState(cy));
+
+  // Wire up the data tab — colorMap is shared for consistent colors
+  initDataTab(colorMap);
+}
+
+// ── Style helpers ─────────────────────────────────────────────────────────────
+
+function nodeAndEdgeStyles() {
+  return [
+    {
+      selector: 'node',
+      style: {
+        'background-color': 'data(color)',
+        'label': 'data(label)',
+        'color': '#fff',
+        'font-size': '11px',
+        'font-family': '-apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif',
+        'font-weight': '500',
+        'text-valign': 'center',
+        'text-halign': 'center',
+        'shape': 'round-rectangle',
+        'width': 'label',
+        'height': 28,
+        'padding': 12,
+        'border-width': 0,
+        'min-width': 50,
+      }
+    },
+    {
+      selector: 'node:selected',
+      style: {
+        'border-width': 2,
+        'border-color': '#f0f6fc',
+      }
+    },
+    {
+      selector: 'node.is-new',
+      style: {
+        'border-width': 3,
+        'border-color': '#2da44e',
+        'border-opacity': 1,
+      }
+    },
+    {
+      selector: 'edge.is-new',
+      style: {
+        'line-color': '#2da44e',
+        'target-arrow-color': '#2da44e',
+        'color': '#2da44e',
+        'width': 2.5,
+      }
+    },
+    {
+      selector: 'edge[edgeType="isa"]',
+      style: {
+        'line-color': '#d0d7de',
+        'target-arrow-color': '#d0d7de',
+        'target-arrow-shape': 'triangle',
+        'arrow-scale': 0.8,
+        'line-style': 'dashed',
+        'line-dash-pattern': [5, 3],
+        'width': 1.5,
+        'curve-style': 'bezier',
+      }
+    },
+    {
+      selector: 'edge[edgeType="rel"]',
+      style: {
+        'line-color': '#bc4c00',
+        'target-arrow-color': '#bc4c00',
+        'target-arrow-shape': 'triangle',
+        'arrow-scale': 0.9,
+        'width': 2,
+        'curve-style': 'bezier',
+        'label': 'data(label)',
+        'font-size': '9px',
+        'color': '#bc4c00',
+        'font-family': '-apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif',
+        'text-background-color': '#ffffff',
+        'text-background-opacity': 1,
+        'text-background-padding': '2px',
+      }
+    },
+  ];
+}
+
+function dagreLayout() {
+  return {
+    name: 'dagre',
+    rankDir: 'TB',
+    rankSep: 70,
+    nodeSep: 35,
+    edgeSep: 10,
+    padding: 48,
+    animate: true,
+    animationDuration: 400,
+    // Only use IS-A edges to drive rank placement
+    edgeWeight: edge => edge.data('edgeType') === 'rel' ? 0 : 1,
+  };
+}
+
+// ── Info panel ────────────────────────────────────────────────────────────────
+
+function showInfo(t, relsByType, cy) {
+  document.getElementById('info-empty').style.display = 'none';
+  const panel = document.getElementById('info-content');
+  panel.style.display = 'block';
+
+  document.getElementById('info-name').textContent = t.id;
+
+  const badge = document.getElementById('info-badge');
+  const color = cy.getElementById(t.id).data('color') ?? '#546e7a';
+  badge.textContent = t.supertypes.length ? `extends ${t.supertypes.join(', ')}` : 'root type';
+  badge.style.cssText = `background:${color}22; color:${color}; border:1px solid ${color}55;
+    padding:2px 8px; border-radius:12px; font-size:10px; font-weight:500;`;
+
+  // Supertypes
+  const lbl = document.getElementById('lbl-supers');
+  const div = document.getElementById('info-supers');
+  if (t.supertypes.length) {
+    lbl.style.display = 'block';
+    div.innerHTML = t.supertypes.map(s =>
+      `<span class="supertype-chip" data-id="${s}">${s}</span>`
+    ).join('');
+    div.querySelectorAll('.supertype-chip').forEach(chip => {
+      chip.onclick = () => navigateTo(chip.dataset.id, cy, relsByType);
+    });
+  } else {
+    lbl.style.display = 'none';
+    div.innerHTML = '';
+  }
+
+  // Properties
+  const lblP = document.getElementById('lbl-props');
+  const list = document.getElementById('info-props');
+  if (t.properties.length) {
+    lblP.style.display = 'block';
+    list.innerHTML = t.properties.map(p =>
+      `<li><span class="prop-dot"></span>${p}</li>`
+    ).join('');
+  } else {
+    lblP.style.display = 'none';
+    list.innerHTML = '';
+  }
+
+  // Relationships
+  const lblPr = document.getElementById('lbl-rels');
+  const predsDiv = document.getElementById('info-rels');
+  const preds = relsByType[t.id] ?? [];
+  if (preds.length) {
+    lblPr.style.display = 'block';
+    predsDiv.innerHTML = preds.map(p =>
+      `<div class="rel-item">
+        <span class="rel-name">${p.name}</span>
+        <span class="rel-arrow">→</span>
+        <span class="rel-target" data-id="${p.to}">${p.to}</span>
+      </div>`
+    ).join('');
+    predsDiv.querySelectorAll('.rel-target').forEach(el => {
+      el.onclick = () => navigateTo(el.dataset.id, cy, relsByType);
+    });
+  } else {
+    lblPr.style.display = 'none';
+    predsDiv.innerHTML = '';
+  }
+}
+
+function navigateTo(typeId, cy, relsByType) {
+  const node = cy.getElementById(typeId);
+  if (!node.length) return;
+  cy.animate({ fit: { eles: node, padding: 120 } }, { duration: 300 });
+  cy.elements().unselect();
+  node.select();
+  showInfo(node.data('typeData'), relsByType, cy);
+}
+
+function clearInfo() {
+  document.getElementById('info-empty').style.display = 'block';
+  document.getElementById('info-content').style.display = 'none';
+  document.getElementById('info-supers').innerHTML = '';
+  document.getElementById('info-props').innerHTML = '';
+  document.getElementById('info-rels').innerHTML = '';
+}
+
+// ── Tab switching ─────────────────────────────────────────────────────────────
+
+function switchTab(name) {
+  document.getElementById('schema-panel').style.display = name === 'schema' ? 'flex' : 'none';
+  document.getElementById('data-panel').style.display   = name === 'data'   ? 'flex' : 'none';
+  document.getElementById('cy').style.display           = name === 'schema' ? 'block' : 'none';
+  document.getElementById('cy-data').style.display      = name === 'data'   ? 'block' : 'none';
+  document.querySelectorAll('.tab-btn').forEach(b =>
+    b.classList.toggle('active', b.dataset.tab === name));
+  if (name === 'data' && window._cyData) window._cyData.resize();
+}
+
+document.querySelectorAll('.tab-btn').forEach(btn =>
+  btn.addEventListener('click', () => switchTab(btn.dataset.tab))
+);
+
+// ── Data tab ─────────────────────────────────────────────────────────────────
+
+const dataVisibility = {
+  hiddenTypes: new Set(),
+  hiddenRels:  new Set(),
+};
+
+function applyDataVisibility(cyData) {
+  cyData.nodes().forEach(n => {
+    n.style('display', dataVisibility.hiddenTypes.has(n.data('nodeType')) ? 'none' : 'element');
+  });
+  cyData.edges().forEach(e => {
+    const hidden =
+      dataVisibility.hiddenTypes.has(e.data('sourceType')) ||
+      dataVisibility.hiddenTypes.has(e.data('targetType')) ||
+      dataVisibility.hiddenRels.has(e.data('label'));
+    e.style('display', hidden ? 'none' : 'element');
+  });
+}
+
+function dataGraphStyles() {
+  return [
+    {
+      selector: 'node',
+      style: {
+        'background-color': 'data(color)',
+        'label': 'data(label)',
+        'color': '#fff',
+        'font-size': '10px',
+        'font-family': '-apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif',
+        'font-weight': '500',
+        'text-valign': 'center',
+        'text-halign': 'center',
+        'shape': 'round-rectangle',
+        'width': 'label',
+        'height': 24,
+        'padding': 10,
+        'border-width': 0,
+        'min-width': 40,
+        'text-max-width': '120px',
+        'text-overflow-wrap': 'whitespace',
+      }
+    },
+    {
+      selector: 'node:selected',
+      style: { 'border-width': 2, 'border-color': '#f0f6fc' }
+    },
+    {
+      selector: 'edge',
+      style: {
+        'line-color': '#bc4c00',
+        'target-arrow-color': '#bc4c00',
+        'target-arrow-shape': 'triangle',
+        'arrow-scale': 0.8,
+        'width': 1.5,
+        'curve-style': 'bezier',
+        'label': 'data(label)',
+        'font-size': '8px',
+        'color': '#bc4c00',
+        'font-family': '-apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif',
+        'text-background-color': '#ffffff',
+        'text-background-opacity': 1,
+        'text-background-padding': '2px',
+      }
+    },
+  ];
+}
+
+function showDataInfo(d, colorMap) {
+  document.getElementById('data-info-empty').style.display = 'none';
+  const content = document.getElementById('data-info-content');
+  content.style.display = 'block';
+  document.getElementById('data-info-label').textContent = d.label ?? d.id;
+  const badge = document.getElementById('data-info-type-badge');
+  const color = colorMap[d.nodeType] ?? '#546e7a';
+  badge.textContent = d.nodeType ?? '';
+  badge.style.cssText = `background:${color}22;color:${color};border:1px solid ${color}55;
+    padding:2px 8px;border-radius:12px;font-size:10px;font-weight:500;`;
+}
+
+function clearDataInfo() {
+  document.getElementById('data-info-empty').style.display = 'block';
+  document.getElementById('data-info-content').style.display = 'none';
+}
+
+// ── Data streaming ────────────────────────────────────────────────────────────
+
+function initDataTab(colorMap) {
+  document.getElementById('load-data-btn').onclick = () => loadDataStream(colorMap);
+  document.getElementById('data-fit-btn').onclick = () => {
+    if (window._cyData) window._cyData.fit(40);
+  };
+}
+
+// Golden-angle phyllotaxis: distributes n points evenly with no clustering.
+// Multiplier 150 gives ~200px minimum spacing for typical label widths.
+const _PHI = 2.399963; // golden angle in radians
+let   _nodeSpreadIdx = 0;
+function _spreadPos() {
+  const i = _nodeSpreadIdx++;
+  const r = Math.sqrt(i + 1) * 150;
+  return { x: r * Math.cos(i * _PHI), y: r * Math.sin(i * _PHI) };
+}
+
+// Quick incremental layout after each batch.
+// animate:false + randomize:false: snaps instantly from current positions,
+// so existing nodes barely move while new ones get pushed to open space.
+function _runQuickLayout(cyData, handleRef) {
+  if (handleRef.v) handleRef.v.stop();
+  handleRef.v = cyData.layout({
+    name: 'cose',
+    randomize: false,
+    nodeRepulsion: 12000,
+    idealEdgeLength: 100,
+    padding: 40,
+    animate: false,
+    numIter: 400,
+    fit: false,
+  });
+  handleRef.v.run();
+}
+
+function loadDataStream(colorMap) {
+  if (window._eventSource) { window._eventSource.close(); window._eventSource = null; }
+
+  _nodeSpreadIdx = 0;
+
+  const limit    = parseInt(document.getElementById('data-limit').value, 10) || 20;
+  const statusEl = document.getElementById('data-status');
+  const loadBtn  = document.getElementById('load-data-btn');
+  const fitBtn   = document.getElementById('data-fit-btn');
+
+  loadBtn.disabled = true;
+  fitBtn.style.display = 'none';
+  document.getElementById('data-filters').style.display = 'none';
+  statusEl.textContent = 'Connecting…';
+  clearDataInfo();
+
+  if (window._cyData) { window._cyData.destroy(); window._cyData = null; }
+  dataVisibility.hiddenTypes.clear();
+  dataVisibility.hiddenRels.clear();
+
+  const nodeCount   = { v: 0 };
+  const edgeCount   = { v: 0 };
+  const edgesSeen   = new Set();
+  const chipByType  = {};
+  const chipByRel   = {};
+  const layoutHandle = { v: null };
+
+  const cyData = cytoscape({
+    container: document.getElementById('cy-data'),
+    elements: [],
+    style: dataGraphStyles(),
+    layout: { name: 'preset' },
+  });
+  cyData.on('tap', 'node', evt => showDataInfo(evt.target.data(), colorMap));
+  cyData.on('tap', evt => { if (evt.target === cyData) clearDataInfo(); });
+  window._cyData = cyData;
+
+  const es = new EventSource(`/api/data/stream?limit=${limit}`);
+  window._eventSource = es;
+
+  es.onmessage = ({ data: raw }) => {
+    const ev = JSON.parse(raw);
+
+    if (ev.event === 'init') {
+      buildStreamFilterChips(ev.types, ev.rels, colorMap, chipByType, chipByRel, cyData);
+      document.getElementById('data-filters').style.display = 'flex';
+      statusEl.textContent = 'Querying…';
+
+    } else if (ev.event === 'type_data') {
+      cyData.startBatch();
+      for (const n of ev.nodes) {
+        if (!cyData.getElementById(n.id).length) {
+          cyData.add({
+            data: { id: n.id, label: n.label, color: colorMap[n.type] ?? '#546e7a', nodeType: n.type },
+            position: _spreadPos(),
+          });
+          nodeCount.v++;
+        }
+      }
+      cyData.endBatch();
+      if (ev.nodes.length) _runQuickLayout(cyData, layoutHandle);
+      activateTypeChip(chipByType[ev.type_name], ev.type_name, colorMap, cyData);
+      statusEl.textContent = `${nodeCount.v} nodes · ${edgeCount.v} edges`;
+
+    } else if (ev.event === 'rel_data') {
+      cyData.startBatch();
+      for (const n of ev.nodes) {
+        if (!cyData.getElementById(n.id).length) {
+          cyData.add({
+            data: { id: n.id, label: n.label, color: colorMap[n.type] ?? '#546e7a', nodeType: n.type },
+            position: _spreadPos(),
+          });
+          nodeCount.v++;
+        }
+      }
+      for (const edge of ev.edges) {
+        const key = `${edge.source}||${edge.label}||${edge.target}`;
+        if (!edgesSeen.has(key)
+            && cyData.getElementById(edge.source).length
+            && cyData.getElementById(edge.target).length) {
+          edgesSeen.add(key);
+          const srcType = cyData.getElementById(edge.source).data('nodeType');
+          const tgtType = cyData.getElementById(edge.target).data('nodeType');
+          cyData.add({ data: { id: key, source: edge.source, target: edge.target,
+                               label: edge.label, sourceType: srcType, targetType: tgtType } });
+          if (edge.source === edge.target) {
+            cyData.getElementById(key).style({
+              'curve-style': 'loop', 'loop-direction': '0deg', 'loop-sweep': '50deg',
+            });
+          }
+          edgeCount.v++;
+        }
+      }
+      cyData.endBatch();
+      if (ev.edges.length || ev.nodes.length) _runQuickLayout(cyData, layoutHandle);
+      activateRelChip(chipByRel[ev.rel_name], ev.rel_name, cyData);
+      statusEl.textContent = `${nodeCount.v} nodes · ${edgeCount.v} edges`;
+
+    } else if (ev.event === 'done') {
+      es.close();
+      window._eventSource = null;
+      loadBtn.disabled = false;
+      fitBtn.style.display = 'block';
+      if (nodeCount.v > 0) {
+        if (layoutHandle.v) { layoutHandle.v.stop(); layoutHandle.v = null; }
+        cyData.layout({
+          name: 'cose', randomize: false, nodeRepulsion: 8000, idealEdgeLength: 90,
+          padding: 40, animate: true, animationDuration: 600,
+        }).run();
+        cyData.one('layoutstop', () => cyData.fit(40));
+      }
+      statusEl.textContent = `${nodeCount.v} nodes · ${edgeCount.v} edges`;
+    }
+  };
+
+  es.onerror = () => {
+    es.close();
+    window._eventSource = null;
+    loadBtn.disabled = false;
+    statusEl.textContent = 'Stream error — check server logs';
+  };
+}
+
+function buildStreamFilterChips(types, rels, colorMap, chipByType, chipByRel, cyData) {
+  const typeEl = document.getElementById('data-type-chips');
+  const relEl  = document.getElementById('data-rel-chips');
+  typeEl.innerHTML = '';
+  relEl.innerHTML  = '';
+
+  for (const tn of types) {
+    const chip = document.createElement('button');
+    chip.className = 'filter-chip loading';
+    chip.innerHTML = `<span class="chip-dot spin"></span>${tn}`;
+    typeEl.appendChild(chip);
+    chipByType[tn] = chip;
+  }
+
+  document.getElementById('show-all-data-types').onclick = () => {
+    dataVisibility.hiddenTypes.clear();
+    typeEl.querySelectorAll('.filter-chip:not(.loading)').forEach(c => c.classList.remove('off'));
+    applyDataVisibility(cyData);
+  };
+  document.getElementById('hide-all-data-types').onclick = () => {
+    typeEl.querySelectorAll('.filter-chip:not(.loading)').forEach(c => {
+      dataVisibility.hiddenTypes.add(c.dataset.typeName);
+      c.classList.add('off');
+    });
+    applyDataVisibility(cyData);
+  };
+
+  for (const rn of rels) {
+    const chip = document.createElement('button');
+    chip.className = 'filter-chip loading';
+    chip.innerHTML = `<span class="chip-dot spin"></span>${rn}`;
+    relEl.appendChild(chip);
+    if (!chipByRel[rn]) chipByRel[rn] = chip;
+  }
+
+  document.getElementById('show-all-data-rels').onclick = () => {
+    dataVisibility.hiddenRels.clear();
+    relEl.querySelectorAll('.filter-chip:not(.loading)').forEach(c => c.classList.remove('off'));
+    applyDataVisibility(cyData);
+  };
+  document.getElementById('hide-all-data-rels').onclick = () => {
+    relEl.querySelectorAll('.filter-chip:not(.loading)').forEach(c => {
+      dataVisibility.hiddenRels.add(c.dataset.relName);
+      c.classList.add('off');
+    });
+    applyDataVisibility(cyData);
+  };
+}
+
+function activateTypeChip(chip, typeName, colorMap, cyData) {
+  if (!chip || !chip.classList.contains('loading')) return;
+  const color = colorMap[typeName] ?? '#546e7a';
+  chip.classList.remove('loading');
+  chip.dataset.typeName = typeName;
+  chip.innerHTML = `<span class="chip-dot" style="background:${color}"></span>${typeName}`;
+  chip.onclick = () => {
+    const hidden = dataVisibility.hiddenTypes.has(typeName);
+    hidden ? dataVisibility.hiddenTypes.delete(typeName) : dataVisibility.hiddenTypes.add(typeName);
+    chip.classList.toggle('off', !hidden);
+    applyDataVisibility(cyData);
+  };
+}
+
+function activateRelChip(chip, relName, cyData) {
+  if (!chip || !chip.classList.contains('loading')) return;
+  chip.classList.remove('loading');
+  chip.dataset.relName = relName;
+  chip.innerHTML = relName;
+  chip.onclick = () => {
+    const hidden = dataVisibility.hiddenRels.has(relName);
+    hidden ? dataVisibility.hiddenRels.delete(relName) : dataVisibility.hiddenRels.add(relName);
+    chip.classList.toggle('off', !hidden);
+    applyDataVisibility(cyData);
+  };
+}
+
+
+</script>
+</body>
+</html>
